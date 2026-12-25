@@ -1,0 +1,52 @@
+# player data / runtime state
+accounts.json
+seeds/
+seed_full*.json
+clan_state.json
+enhance_state.json
+game.db
+*.sqlite*
+*.db-journal
+
+# client/APK work (proprietary + besar)
+apk_work/
+apkwork/
+official-resource-*
+*.apk
+*.apk.idsig
+*.jsc
+main_ff.js
+main_*.js
+nh-data/
+nh-data.tar
+
+# keys & certificates
+*.keystore
+*.p12
+*.pem
+*.key
+
+# build/log/backup/evidence
+dbg/
+evidence-lab/
+tools/__pycache__/
+__pycache__/
+server.log
+server.out
+*.log
+*.out
+*.tar
+*.tar.gz
+backup-*
+*.bak*
+*.idsig
+
+# screenshots
+*.png
+*.jpg
+*.jpeg
+*.gif
+
+# patch package besar (resource klien proprietary)
+patch/
+newseed.json

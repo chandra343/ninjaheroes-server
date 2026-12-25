@@ -1,0 +1,92 @@
+{
+ "1002": {
+  "quality": 4,
+  "type": 1,
+  "imgTls": "tls_icon002"
+ },
+ "1026": {
+  "quality": 6,
+  "type": 1,
+  "imgTls": "tls_icon006"
+ },
+ "1038": {
+  "quality": 6,
+  "type": 1,
+  "imgTls": "tls_icon005"
+ },
+ "1039": {
+  "quality": 4,
+  "type": 1,
+  "imgTls": "tls_icon004"
+ },
+ "1111": {
+  "quality": 3,
+  "type": 1,
+  "imgTls": "tls_icon001"
+ },
+ "1112": {
+  "quality": 1,
+  "type": 1,
+  "imgTls": "tls_icon001"
+ },
+ "1113": {
+  "quality": 5,
+  "type": 1,
+  "imgTls": "tls_icon001"
+ },
+ "1114": {
+  "quality": 1,
+  "type": 1,
+  "imgTls": "tls_icon003"
+ },
+ "1115": {
+  "quality": 3,
+  "type": 1,
+  "imgTls": "tls_icon003"
+ },
+ "1116": {
+  "quality": 5,
+  "type": 1,
+  "imgTls": "tls_icon003"
+ },
+ "1117": {
+  "quality": 1,
+  "type": 1,
+  "imgTls": "tls_icon002"
+ },
+ "1118": {
+  "quality": 3,
+  "type": 1,
+  "imgTls": "tls_icon002"
+ },
+ "1119": {
+  "quality": 2,
+  "type": 1,
+  "imgTls": "tls_icon006"
+ },
+ "1120": {
+  "quality": 4,
+  "type": 1,
+  "imgTls": "tls_icon006"
+ },
+ "1121": {
+  "quality": 2,
+  "type": 1,
+  "imgTls": "tls_icon005"
+ },
+ "1122": {
+  "quality": 5,
+  "type": 1,
+  "imgTls": "tls_icon005"
+ },
+ "1123": {
+  "quality": 2,
+  "type": 1,
+  "imgTls": "tls_icon004"
+ },
+ "1124": {
+  "quality": 6,
+  "type": 1,
+  "imgTls": "tls_icon004"
+ }
+}
