@@ -22,6 +22,7 @@ nh-data.tar
 dbg/
 evidence-lab/
 apkwork/
+patched*.apk
 gm-unsigned.apk
 gm-aligned.apk
 
