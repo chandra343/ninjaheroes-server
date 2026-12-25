@@ -900,6 +900,26 @@ def _remove_from_roster(seed, hero_id):
             role[key] = [x for x in role[key] if str(x) != hero_id]
 
 
+def ensure_aids(seed):
+    """Fill heros.aids with one benched hero so the client's aidsTiro flag
+    turns false (aids non-empty) and the deploy tutorial (TiroScene steps
+    41-45) never opens its touch-dead SelectRole scroll on a fresh account.
+    Evidence 2026-12-25: with aids=[] the aid-formation panel opened an
+    auto scroll dialog that ignored every touch and locked the screen."""
+    role = seed.get("heros") or {}
+    aids = role.get("aids")
+    if isinstance(aids, list) and aids:
+        return
+    mars = [str(x) for x in (role.get("mars") or [])]
+    for hid in [str(x) for x in (role.get("heroList") or [])]:
+        if hid not in mars:
+            role["aids"] = [hid]
+            seed["heros"] = role
+            save_seed(seed)
+            log("aids-seeded", hero=hid)
+            return
+
+
 def server_list():
     return [
         [1, "Local Test", "192.168.1.47"],
@@ -1320,6 +1340,9 @@ async def ws_handler(request):
                     # 3) Mailbox: seed a system mailbox on first login so the
                     # Email inbox renders items, then push it with the seed.
                     ensure_mails(seed)
+                    # 3b) Bench one hero into aids so the client skips the
+                    # touch-dead deploy tutorial (see ensure_aids docstring).
+                    ensure_aids(seed)
                     # 1) hes FIRST, while RoleData.heros is still empty. This is
                     # the only path that calls setStoreRole()+setStoreSkill()
                     # per hero, which fills the Illustrated Handbook gallery
