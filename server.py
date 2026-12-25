@@ -4784,13 +4784,20 @@ async def ws_handler(request):
                 if cmd == "requestActivities":
                     # Announcement popup (HuoDongGongGao): sends
                     # requestActivities with PromptView("loading") and waits
-                    # for the ActivitiesData EVENT_CHANGE to close it; an
-                    # empty list renders the "no events scheduled" notice.
+                    # for the ActivitiesData EVENT_CHANGE to close it. Each
+                    # item must reference an id in the client's inline
+                    # NewActivity config (activityObject) so HDGGTF renders
+                    # name + content; id 1 = "Ninja Hut Capture Reward".
+                    today = datetime.now().strftime("%Y-%m-%d")
+                    end = "2027-12-31"
                     await ws.send_str(json.dumps({
                         "type": 28,
-                        "source": {"activities": {"list": []}},
+                        "source": {"activities": {"list": [
+                            {"id": 1, "start": today, "end": end},
+                        ]}},
                     }))
-                    log("ws_send", type=28, reason="activities-empty", cmd=cmd)
+                    log("ws_send", type=28, reason="activities-list", cmd=cmd,
+                        n=1)
                     continue
                 if cmd == "dayReward":
                     # Daily reward lottery (DailyRewardLayer): claims only
