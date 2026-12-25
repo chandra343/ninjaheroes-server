@@ -104,7 +104,11 @@ di bagian *Setup manual tanpa adb* di bawah.
 # edit apk_work/assets/VERSION {"v":"1.1.1","c":"<IP-PC>","s":"<IP-PC>","ch":"108","d":"false"}
 apktool b -o out.apk apk_work
 zipalign -f 4 out.apk out-aligned.apk
-apksigner sign --ks debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --out final.apk out-aligned.apk
+# keystore debug buatan sendiri (sekali saja):
+keytool -genkeypair -v -keystore debug.keystore -alias debug \
+  -keyalg RSA -keysize 2048 -validity 10000 -storepass android \
+  -keypass android -dname "CN=Android Debug,O=Android,C=US"
+apksigner sign --ks debug.keystore --ks-pass pass:android --ks-key-alias debug --out final.apk out-aligned.apk
 ```
 
 ## Catatan penting
