@@ -76,7 +76,10 @@ di bagian *Setup manual tanpa adb* di bawah.
 2. Di layar login: isi email + password → **LOGIN**
    (email belum terdaftar = tekan **SIGN UP** untuk mendaftar; password
    boleh apa saja, tersimpan di server).
-3. Pilih server **Local Test** → **PLAY** → desa terbuka.
+3. Di layar pilih server: tap **ChooseServer** (di kanan baris server) →
+   dialog muncul → pilih **Local Test** → tutup dialog → **PLAY** → desa terbuka.
+   (Langkah ChooseServer wajib sekali di awal — game baru mengunduh daftar
+   server dari server lokal saat tombol itu ditekan.)
 4. Tombol **GM** di kiri layar (di bawah ikon Facebook) membuka panel editor.
 
 ## Setup manual tanpa adb

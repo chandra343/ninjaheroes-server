@@ -51,5 +51,15 @@ adb shell rm /data/local/tmp/m.jsc
 
 echo "== 6. Luncurkan ulang =="
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-echo "SELESAI. Buka game, login pakai email + password bebas, pilih server Local Test."
+sleep 20
+echo "== 7. Pilih server otomatis (kalau login sudah tersimpan) =="
+adb shell input tap 960 955      # tutup notice (kalau muncul)
+sleep 8
+adb shell input tap 1250 897     # tombol ChooseServer
+sleep 5
+adb shell input tap 950 470      # pilih Local Test
+sleep 4
+adb shell input tap 960 1047     # PLAY
+echo "SELESAI. Kalau muncul form login, isi email + password bebas, LOGIN,"
+echo "tap ChooseServer -> pilih Local Test -> PLAY."
 echo "Panel admin: http://192.168.1.47:9001/admin"
