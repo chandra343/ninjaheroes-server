@@ -1,4 +1,4 @@
-# player data / runtime state
+# player data / runtime state (JANGAN pernah di-upload)
 accounts.json
 seeds/
 seed_full*.json
@@ -8,17 +8,22 @@ game.db
 *.sqlite*
 *.db-journal
 
-# client/APK work (proprietary + besar)
-apk_work/
-apkwork/
+# resource resmi berukuran raksasa -> di-upload sebagai Release assets
 official-resource-*
-*.apk
-*.apk.idsig
-*.jsc
-main_ff.js
-main_*.js
+patch/
+newseed.json
 nh-data/
 nh-data.tar
+*.tar
+*.tar.gz
+
+# build artefak lain (hanya gm-signed.apk + main_enhanced_fixed.jsc yang ikut repo)
+*.apk.idsig
+dbg/
+evidence-lab/
+apkwork/
+gm-unsigned.apk
+gm-aligned.apk
 
 # keys & certificates
 *.keystore
@@ -26,27 +31,17 @@ nh-data.tar
 *.pem
 *.key
 
-# build/log/backup/evidence
-dbg/
-evidence-lab/
+# build/log/backup
 tools/__pycache__/
 __pycache__/
-server.log
 server.out
 *.log
 *.out
-*.tar
-*.tar.gz
 backup-*
 *.bak*
-*.idsig
 
 # screenshots
 *.png
 *.jpg
 *.jpeg
 *.gif
-
-# patch package besar (resource klien proprietary)
-patch/
-newseed.json

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_alignParentTop="true" android:layout_centerHorizontal="true"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <VideoView android:id="@id/id_videoview" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_alignParentLeft="true" android:layout_alignParentTop="true" android:layout_alignParentRight="true" android:layout_alignParentBottom="true" />
+    <ImageButton android:id="@id/id_btn_skip" android:background="@null" android:visibility="invisible" android:layout_width="wrap_content" android:layout_height="wrap_content" android:src="@android:drawable/ic_menu_close_clear_cancel" android:layout_alignParentTop="true" android:layout_alignParentRight="true" />
+    <TextView android:textColor="#ffffffff" android:id="@id/id_skiptext" android:visibility="invisible" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="video_skip_message" android:layout_alignParentLeft="false" android:layout_alignParentTop="true" android:layout_alignParentRight="true" />
+    <RelativeLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentLeft="true" android:layout_alignParentTop="true">
+        <ProgressBar android:id="@id/id_progress_bar" android:layout_width="32.0dp" android:layout_height="32.0dp" android:indeterminate="false" android:progressDrawable="@drawable/progress_bar" android:layout_centerInParent="true" style="?android:progressBarStyleHorizontal" />
+        <TextView android:textColor="#ffffffff" android:id="@id/id_tvduration" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="00" android:layout_centerHorizontal="true" android:layout_centerVertical="true" />
+    </RelativeLayout>
+    <TextView android:textColor="#ffffffff" android:id="@id/id_incent_text" android:visibility="invisible" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="32.0dp" android:text="incent_message" android:layout_alignParentLeft="true" android:layout_alignParentTop="true" android:layout_alignParentRight="false" />
+</RelativeLayout>
