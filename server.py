@@ -5388,14 +5388,19 @@ async def ws_handler(request):
                     cands = ([rid for rid in q_ok if str(rid) not in owned]
                              or q_ok or [1])
                     picks = []
+                    escaped = False
                     if ridx == 2:
                         # Special: 10 ninjas, the first one from the
-                        # higher tier as the client promises.
+                        # higher tier as the client promises, never escapes.
                         picks.append(int(random.choice(q_hi or cands)))
                         while len(picks) < 10:
                             picks.append(int(random.choice(cands)))
                     else:
+                        # Basic/Advanced can miss like the real server:
+                        # Basic 20% escape, Advanced 5%.
                         picks.append(int(random.choice(cands)))
+                        escaped = random.random() < (
+                            0.20 if ridx == 0 else 0.05)
                     skill = [0, 0, 0, 0, 0]
                     for k, h in hero_map.items():
                         if isinstance(h.get("skill"), list) and h["skill"] \
@@ -5408,7 +5413,7 @@ async def ws_handler(request):
                         nkey = (max(keys) + 1) if keys else 1
                     except Exception:
                         nkey = len(hero_map) + 1
-                    for rid in picks:
+                    for rid in (picks if not escaped else []):
                         hero_map[str(nkey)] = {
                             "id": rid, "costume": 0, "lv": 1, "star": 3,
                             "exp": 0, "skill": [skill, [0, 0, 0, 0, 0]],
@@ -5439,6 +5444,19 @@ async def ws_handler(request):
                     b1["ft"] = ft
                     seed["buildings"] = {"build": bmap}
                     save_seed(seed)
+                    if escaped:
+                        # A miss: the grappler shows the ninja then it
+                        # slips away (shibai). The try still uses the
+                        # quota; no ninja joins the account.
+                        await ws.send_str(json.dumps({
+                            "type": 28,
+                            "source": {"operResult": {"type": 1, "res": 1,
+                                                      "param": picks[0],
+                                                      "cmd": cmd}},
+                        }))
+                        log("ws_send", type=28, reason="raffle-escape",
+                            cmd=cmd, idx=ridx, rid=picks[0])
+                        continue
                     await ws.send_str(json.dumps({
                         "type": 28,
                         "source": {"operResult": {
