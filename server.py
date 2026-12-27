@@ -40,6 +40,33 @@ LIVE_WS = {}         # local port -> live game WebSocketResponse
 ACC_PORT = {}        # bound account -> local port (admin panel live push)
 PORT_ACC = {}        # local port -> bound account (guard: push only to the same account)
 
+ROLES = {}            # role id (str) -> client role config (name, eskill, ...)
+SKILLS = {}           # skill id (str) -> client skill config (name, ...)
+try:
+    with open(os.path.join(BASE_DIR, "roles.json"), encoding="utf-8") as _fh:
+        for _r in json.load(_fh):
+            ROLES[str(_r.get("id"))] = _r
+except Exception:
+    ROLES = {}
+try:
+    with open(os.path.join(BASE_DIR, "skills.json"), encoding="utf-8") as _fh:
+        for _s in json.load(_fh):
+            SKILLS[str(_s.get("id"))] = _s
+except Exception:
+    SKILLS = {}
+
+
+async def push_heros(ws, seed, acc):
+    """Push the account's full hero roster to its live game client."""
+    port = ACC_PORT.get(acc)
+    sock = LIVE_WS.get(port) if port else None
+    if sock and not sock.closed and PORT_ACC.get(port) == acc:
+        try:
+            await sock.send_str(json.dumps(
+                {"type": 28, "source": {"heros": seed.get("heros") or {}}}))
+        except Exception:
+            pass
+
 ADMIN_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Panel Ninja Heroes</title><style>
@@ -61,6 +88,9 @@ input.val{width:90px}
 <div class="btns"><button onclick="load()">Muat data</button>
 <span id="live"></span></div>
 <div id="rows"></div>
+<div id="heroPanel"></div>
+<div id="giftNinja"></div>
+<div id="giftSkill"></div>
 <div id="msg"></div>
 <script>
 const FIELDS=[["vip","VIP",[1,10,100]],["gold","Gold",[1000,10000,100000]],
@@ -93,7 +123,8 @@ async function load(){
   steps.slice().reverse().forEach(s=>mk("-"+s,"del",()=>send(f,"sub",s)));
   mk("SET","set",()=>send(f,"set",parseInt(document.getElementById("v_"+f).value||0)));
   steps.forEach(s=>mk("+"+s,"",()=>send(f,"add",s)));
-  b.appendChild(inp);d.appendChild(b);rows.appendChild(d)})}
+  b.appendChild(inp);d.appendChild(b);rows.appendChild(d)})
+ buildHeroPanel()}
 async function send(f,mode,value){
  const acc=document.getElementById("acc").value;
  const r=await fetch("/admin/set?acc="+encodeURIComponent(acc)
@@ -101,7 +132,97 @@ async function send(f,mode,value){
  const j=await r.json();
  msg(j.ok?("OK: "+JSON.stringify(j.new)):("GAGAL: "+(j.msg||"?")));
  load()}
+function sel(id,items,val){
+ const s=document.getElementById(id);s.innerHTML="";
+ items.forEach(i=>{const o=document.createElement("option");
+  o.value=i.value;o.textContent=i.label;s.appendChild(o)});
+ if(val!=null)s.value=val;return s}
+let ROLES=[],SKILLS=[],HEROES=[];
+async function buildHeroPanel(){
+ const acc=document.getElementById("acc").value;
+ const r=await fetch("/admin/heroes?acc="+encodeURIComponent(acc));
+ const j=await r.json();HEROES=j.heroes||[];
+ const p=document.getElementById("heroPanel");
+ p.innerHTML='<h2>Combat Power (naik via level & star ninja)</h2>';
+ HEROES.forEach(h=>{
+  const d=document.createElement("div");d.className="row";
+  d.innerHTML='<h3>'+h.name+' <small style="color:#999">'+h.key+'</small></h3>'+
+   '<div class="cur">Lv '+h.lv+' · Star '+h.star+'</div>';
+  const b=document.createElement("div");b.className="btns";
+  const mk=(t,cls,f)=>{const x=document.createElement("button");
+   x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.appendChild(x)};
+  mk("-1 Lv","del",()=>heroChange(h.key,"lv","sub",1));
+  mk("+1 Lv","",()=>heroChange(h.key,"lv","add",1));
+  mk("-1 Star","del",()=>heroChange(h.key,"star","sub",1));
+  mk("+1 Star","",()=>heroChange(h.key,"star","add",1));
+  const inp=document.createElement("input");inp.className="val";inp.type="number";
+  inp.placeholder="SET";inp.id="hv_"+h.key;
+  mk("SET Lv","set",()=>heroChange(h.key,"lv","set",parseInt(document.getElementById("hv_"+h.key).value||1)));
+  mk("SET Star","set",()=>heroChange(h.key,"star","set",parseInt(document.getElementById("hv_"+h.key).value||1)));
+  b.appendChild(inp);d.appendChild(b);p.appendChild(d)});
+ const all=document.createElement("div");all.className="row";
+ all.innerHTML='<h3>SEMUA NINJA SEKALIGUS</h3>';
+ const ab=document.createElement("div");ab.className="btns";
+ const av=document.createElement("input");av.className="val";av.type="number";av.value=1;av.id="hv_all";
+ const mk2=(t,cls,f)=>{const x=document.createElement("button");
+  x.textContent=t;if(cls)x.className=cls;x.onclick=f;ab.appendChild(x)};
+ mk2("+1 Lv semua","",()=>heroChange("","lv","add",1));
+ mk2("+1 Star semua","",()=>heroChange("","star","add",1));
+ mk2("SET Lv semua","set",()=>heroChange("","lv","set",parseInt(document.getElementById("hv_all").value||1)));
+ mk2("SET Star semua","set",()=>heroChange("","star","set",parseInt(document.getElementById("hv_all").value||1)));
+ ab.appendChild(av);all.appendChild(ab);p.appendChild(all)}
+async function heroChange(key,field,mode,value){
+ const acc=document.getElementById("acc").value;
+ const r=await fetch("/admin/hero_boost?acc="+encodeURIComponent(acc)
+  +"&key="+encodeURIComponent(key)+"&field="+field+"&mode="+mode+"&value="+value);
+ const j=await r.json();
+ msg(j.ok?("OK "+(key||"semua ninja")):("GAGAL: "+(j.msg||"?")));
+ buildHeroPanel()}
+async function buildGiftNinja(){
+ const acc=document.getElementById("acc").value;
+ const rr=await fetch("/admin/roles");const rj=await rr.json();
+ ROLES=(rj.roles||[]).map(x=>({value:x.id,label:x.name+" (#"+x.id+")"}));
+ const g=document.getElementById("giftNinja");
+ g.innerHTML='<h2>Gift Ninja</h2><div class="row"><h3>Pilih ninja &amp; stat awal</h3></div>';
+ const row=g.querySelector(".row");
+ row.appendChild(sel("gn_role",ROLES));
+ const lv=document.createElement("input");lv.className="val";lv.type="number";lv.value=30;lv.id="gn_lv";lv.placeholder="Level";
+ const st=document.createElement("input");st.className="val";st.type="number";st.value=1;st.id="gn_star";st.placeholder="Star";
+ row.appendChild(lv);row.appendChild(st);
+ const b=document.createElement("div");b.className="btns";
+ const bt=document.createElement("button");bt.className="set";bt.textContent="GIFT NINJA";
+ bt.onclick=async()=>{const r2=await fetch("/admin/gift_ninja?acc="+encodeURIComponent(acc)
+  +"&role="+encodeURIComponent(document.getElementById("gn_role").value)
+  +"&lv="+encodeURIComponent(document.getElementById("gn_lv").value)
+  +"&star="+encodeURIComponent(document.getElementById("gn_star").value));
+  const j2=await r2.json();msg(j2.ok?("Ninja "+j2.name+" masuk ke akun ✓"):("GAGAL: "+(j2.msg||"?")));
+  buildHeroPanel()};
+ b.appendChild(bt);g.appendChild(b)}
+async function buildGiftSkill(){
+ const acc=document.getElementById("acc").value;
+ const sr=await fetch("/admin/skills");const sj=await sr.json();
+ SKILLS=(sj.skills||[]).map(x=>({value:x.id,label:x.name+" (#"+x.id+")"}));
+ const g=document.getElementById("giftSkill");
+ g.innerHTML='<h2>Gift Skill Ninja</h2><div class="row"><h3>Pilih ninja milik akun</h3></div>';
+ const row=g.querySelector(".row");
+ const hs=sel("gs_hero",HEROES.map(h=>({value:h.key,label:h.name})));
+ row.appendChild(hs);
+ row.appendChild(sel("gs_skill",SKILLS));
+ const rc=document.createElement("input");rc.className="val";rc.type="number";rc.value=0;rc.min=0;rc.max=1;rc.id="gs_row";rc.placeholder="Baris 0/1";
+ const cc=document.createElement("input");cc.className="val";cc.type="number";cc.value=0;cc.min=0;cc.max=4;cc.id="gs_col";cc.placeholder="Slot 0-4";
+ row.appendChild(rc);row.appendChild(cc);
+ const b=document.createElement("div");b.className="btns";
+ const bt=document.createElement("button");bt.className="set";bt.textContent="GIFT SKILL";
+ bt.onclick=async()=>{const r2=await fetch("/admin/gift_skill?acc="+encodeURIComponent(acc)
+  +"&key="+encodeURIComponent(document.getElementById("gs_hero").value)
+  +"&skill="+encodeURIComponent(document.getElementById("gs_skill").value)
+  +"&row="+encodeURIComponent(document.getElementById("gs_row").value)
+  +"&col="+encodeURIComponent(document.getElementById("gs_col").value));
+  const j2=await r2.json();msg(j2.ok?("Skill #"+j2.skill+" terpasang pada "+j2.name+" ✓"):("GAGAL: "+(j2.msg||"?")))};
+ b.appendChild(bt);g.appendChild(b)}
 init();
+buildGiftNinja();
+buildGiftSkill();
 </script></body></html>"""
 
 # Quest building card rewards (id -> silver), extracted from the client's
@@ -1054,6 +1175,170 @@ async def http_handler(request):
             new=news)
         return web.json_response({"ok": True, "new": news})
 
+    if path == "acc":
+        return await account_page(request)
+
+    if path == "admin/roles":
+        return web.json_response({"roles": [
+            {"id": int(rid), "name": (r.get("alt") or "Ninja #" + rid)}
+            for rid, r in sorted(ROLES.items(), key=lambda kv: int(kv[0]))]})
+    if path == "admin/skills":
+        return web.json_response({"skills": [
+            {"id": int(sid), "name": (s.get("alt") or "Skill #" + sid)}
+            for sid, s in sorted(SKILLS.items(), key=lambda kv: int(kv[0]))]})
+    if path == "admin/heroes":
+        acc = (params.get("acc") or "").strip().lower()
+        if acc not in STATE["accounts"]:
+            return web.json_response({"ok": False, "msg": "akun tidak dikenal"},
+                                     status=400)
+        seed = load_seed() or {}
+        role = seed.get("heros") or {}
+        heroes = []
+        for key in (role.get("heroList") or []):
+            h = (role.get("heros") or {}).get(key) or (seed.get("hes") or {}).get(key)
+            if not isinstance(h, dict):
+                continue
+            cfg = ROLES.get(str(h.get("id"))) or {}
+            heroes.append({"key": str(key), "id": h.get("id"),
+                           "name": (cfg.get("alt") or "Ninja #" + str(h.get("id"))),
+                           "lv": int(h.get("lv") or 1),
+                           "star": int(h.get("star") or 1)})
+        return web.json_response({"heroes": heroes})
+    if path == "admin/hero_boost":
+        acc = (params.get("acc") or "").strip().lower()
+        key = (params.get("key") or "").strip()
+        field = (params.get("field") or "").strip()
+        mode = (params.get("mode") or "add").strip()
+        try:
+            value = int(params.get("value") or 1)
+        except (TypeError, ValueError):
+            value = 1
+        if acc not in STATE["accounts"] or field not in ("lv", "star"):
+            return web.json_response({"ok": False, "msg": "akun/field tidak dikenal"},
+                                     status=400)
+        spath = account_seed_path(acc)
+        try:
+            with open(spath, encoding="utf-8") as fh:
+                seed = json.load(fh)
+        except Exception:
+            seed = {}
+        role = seed.get("heros") or {}
+        hes_map = seed.setdefault("hes", {})
+        heros_map = role.setdefault("heros", {})
+        targets = [key] if key else list(role.get("heroList") or [])
+        changed = 0
+        for k in targets:
+            h = hes_map.get(k) or heros_map.get(k)
+            if not isinstance(h, dict):
+                continue
+            cur = int(h.get(field) or 1)
+            if mode == "add":
+                h[field] = max(1, cur + value)
+            elif mode == "sub":
+                h[field] = max(1, cur - value)
+            else:
+                h[field] = max(1, value)
+            if field == "lv":
+                h["exp"] = max(int(h.get("exp") or 20), 20)
+            hes_map[k] = h
+            heros_map[k] = h
+            changed += 1
+        seed["hes"] = hes_map
+        seed["heros"] = role
+        with open(spath, "w", encoding="utf-8") as fh:
+            json.dump(seed, fh)
+        await push_heros(LIVE_WS.get(ACC_PORT.get(acc)), seed, acc)
+        log("admin-hero-boost", acc=acc, key=key or "ALL", field=field,
+            mode=mode, value=value, changed=changed)
+        return web.json_response({"ok": True, "changed": changed})
+    if path == "admin/gift_ninja":
+        acc = (params.get("acc") or "").strip().lower()
+        try:
+            role_id = int(params.get("role") or 0)
+        except (TypeError, ValueError):
+            role_id = 0
+        lv = max(1, int(params.get("lv") or 1))
+        star = max(1, min(6, int(params.get("star") or 1)))
+        cfg = ROLES.get(str(role_id))
+        if acc not in STATE["accounts"] or not cfg:
+            return web.json_response({"ok": False, "msg": "akun/ninja tidak dikenal"},
+                                     status=400)
+        spath = account_seed_path(acc)
+        try:
+            with open(spath, encoding="utf-8") as fh:
+                seed = json.load(fh)
+        except Exception:
+            seed = {}
+        role = seed.setdefault("heros", {})
+        hes_map = seed.setdefault("hes", {})
+        heros_map = role.setdefault("heros", {})
+        hero_list = role.setdefault("heroList", [])
+        nums = [int(k) for k in list(hes_map.keys()) + list(heros_map.keys())
+                if str(k).isdigit()]
+        key = str((max(nums) + 1) if nums else 1)
+        while key in hes_map or key in heros_map:
+            key = str(int(key) + 1)
+        skills = [int(x) for x in str(cfg.get("eskill") or "").split("|")
+                  if str(x).strip().isdigit()][:5]
+        skills += [0] * (5 - len(skills))
+        entry = {"id": role_id, "costume": 0, "lv": lv, "star": star,
+                 "exp": 20, "skill": [skills, [0, 0, 0, 0, 0]],
+                 "sstar": {}, "xuejiList": []}
+        hes_map[key] = entry
+        full = dict(entry)
+        full["equip"] = []
+        heros_map[key] = full
+        hero_list.append(key)
+        seed["hes"] = hes_map
+        seed["heros"] = role
+        with open(spath, "w", encoding="utf-8") as fh:
+            json.dump(seed, fh)
+        await push_heros(LIVE_WS.get(ACC_PORT.get(acc)), seed, acc)
+        log("admin-gift-ninja", acc=acc, role=role_id, lv=lv, star=star, key=key)
+        return web.json_response({"ok": True, "key": key,
+                                  "name": cfg.get("alt") or ("Ninja #" + str(role_id))})
+    if path == "admin/gift_skill":
+        acc = (params.get("acc") or "").strip().lower()
+        key = (params.get("key") or "").strip()
+        try:
+            skill_id = int(params.get("skill") or 0)
+            row = max(0, min(1, int(params.get("row") or 0)))
+            col = max(0, min(4, int(params.get("col") or 0)))
+        except (TypeError, ValueError):
+            return web.json_response({"ok": False, "msg": "parameter salah"},
+                                     status=400)
+        if acc not in STATE["accounts"] or not SKILLS.get(str(skill_id)):
+            return web.json_response({"ok": False, "msg": "akun/skill tidak dikenal"},
+                                     status=400)
+        spath = account_seed_path(acc)
+        try:
+            with open(spath, encoding="utf-8") as fh:
+                seed = json.load(fh)
+        except Exception:
+            seed = {}
+        role = seed.get("heros") or {}
+        hes_map = seed.setdefault("hes", {})
+        heros_map = role.setdefault("heros", {})
+        h = hes_map.get(key) or heros_map.get(key)
+        if not isinstance(h, dict):
+            return web.json_response({"ok": False, "msg": "ninja tidak ditemukan"},
+                                     status=400)
+        grid = h.get("skill") or [[0] * 5, [0] * 5]
+        while len(grid) < 2:
+            grid.append([0] * 5)
+        grid[row][col] = skill_id
+        h["skill"] = grid
+        hes_map[key] = h
+        heros_map[key] = h
+        seed["hes"] = hes_map
+        seed["heros"] = role
+        with open(spath, "w", encoding="utf-8") as fh:
+            json.dump(seed, fh)
+        await push_heros(LIVE_WS.get(ACC_PORT.get(acc)), seed, acc)
+        cfg = ROLES.get(str(h.get("id"))) or {}
+        log("admin-gift-skill", acc=acc, key=key, skill=skill_id, row=row, col=col)
+        return web.json_response({"ok": True, "skill": skill_id,
+                                  "name": cfg.get("alt") or key})
     if path == "acc":
         return await account_page(request)
 
