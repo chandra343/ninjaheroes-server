@@ -124,7 +124,7 @@ async function load(){
   mk("SET","set",()=>send(f,"set",parseInt(document.getElementById("v_"+f).value||0)));
   steps.forEach(s=>mk("+"+s,"",()=>send(f,"add",s)));
   b.appendChild(inp);d.appendChild(b);rows.appendChild(d)})
- buildHeroPanel()}
+ buildHeroPanel();buildGiftSkill()}
 async function send(f,mode,value){
  const acc=document.getElementById("acc").value;
  const r=await fetch("/admin/set?acc="+encodeURIComponent(acc)
@@ -191,7 +191,8 @@ async function buildGiftNinja(){
  row.appendChild(lv);row.appendChild(st);
  const b=document.createElement("div");b.className="btns";
  const bt=document.createElement("button");bt.className="set";bt.textContent="GIFT NINJA";
- bt.onclick=async()=>{const r2=await fetch("/admin/gift_ninja?acc="+encodeURIComponent(acc)
+ bt.onclick=async()=>{const acc=document.getElementById("acc").value;
+  const r2=await fetch("/admin/gift_ninja?acc="+encodeURIComponent(acc)
   +"&role="+encodeURIComponent(document.getElementById("gn_role").value)
   +"&lv="+encodeURIComponent(document.getElementById("gn_lv").value)
   +"&star="+encodeURIComponent(document.getElementById("gn_star").value));
@@ -199,21 +200,22 @@ async function buildGiftNinja(){
   buildHeroPanel()};
  b.appendChild(bt);g.appendChild(b)}
 async function buildGiftSkill(){
- const acc=document.getElementById("acc").value;
  const sr=await fetch("/admin/skills");const sj=await sr.json();
  SKILLS=(sj.skills||[]).map(x=>({value:x.id,label:x.name+" (#"+x.id+")"}));
+ const hr=await fetch("/admin/heroes?acc="+encodeURIComponent(document.getElementById("acc").value));
+ const hj=await hr.json();const heroes=hj.heroes||[];
  const g=document.getElementById("giftSkill");
  g.innerHTML='<h2>Gift Skill Ninja</h2><div class="row"><h3>Pilih ninja milik akun</h3></div>';
  const row=g.querySelector(".row");
- const hs=sel("gs_hero",HEROES.map(h=>({value:h.key,label:h.name})));
- row.appendChild(hs);
+ row.appendChild(sel("gs_hero",heroes.map(h=>({value:h.key,label:h.name+" Lv"+h.lv}))));
  row.appendChild(sel("gs_skill",SKILLS));
  const rc=document.createElement("input");rc.className="val";rc.type="number";rc.value=0;rc.min=0;rc.max=1;rc.id="gs_row";rc.placeholder="Baris 0/1";
  const cc=document.createElement("input");cc.className="val";cc.type="number";cc.value=0;cc.min=0;cc.max=4;cc.id="gs_col";cc.placeholder="Slot 0-4";
  row.appendChild(rc);row.appendChild(cc);
  const b=document.createElement("div");b.className="btns";
  const bt=document.createElement("button");bt.className="set";bt.textContent="GIFT SKILL";
- bt.onclick=async()=>{const r2=await fetch("/admin/gift_skill?acc="+encodeURIComponent(acc)
+ bt.onclick=async()=>{const acc=document.getElementById("acc").value;
+  const r2=await fetch("/admin/gift_skill?acc="+encodeURIComponent(acc)
   +"&key="+encodeURIComponent(document.getElementById("gs_hero").value)
   +"&skill="+encodeURIComponent(document.getElementById("gs_skill").value)
   +"&row="+encodeURIComponent(document.getElementById("gs_row").value)
@@ -1098,7 +1100,8 @@ async def http_handler(request):
         return ok(msg="pushed")
 
     if path == "admin":
-        return web.Response(text=ADMIN_HTML, content_type="text/html")
+        return web.Response(text=ADMIN_HTML, content_type="text/html",
+                            headers={"Cache-Control": "no-store"})
 
     if path == "admin/accounts":
         return web.json_response(
