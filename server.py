@@ -5360,13 +5360,17 @@ async def ws_handler(request):
                             wib_hour=wib_hour)
                     continue
                 if cmd == "raffle":
-                    # Capture hall (NinJaRoomScene): the client sends
-                    # raffle {idx: 0|1|2} for Basic/Advanced/Special and
-                    # reads operResult type 1. The old reply was a
-                    # hardcoded param "1" res 0 (always Konohamaru, no
-                    # grant). Grant a fresh per-tier ninja and answer
-                    # res 1 like raffle_new: the gain popup path (res 0)
-                    # leaves the scene unresponsive after dismissal.
+                    # Ninja Hut capture (NinJaRoomScene/NinJaRoomSelect):
+                    # the client sends raffle {idx: 0|1|2} for Basic/
+                    # Advanced/Special. res 0 = catch, anything else =
+                    # escape, and the gain popup renders Config.roleObject
+                    # [param] — so param must be one valid role id. The
+                    # daily free quota lives in build 1 of the seed's
+                    # buildings (num = Basic tries left, ft = day markers,
+                    # cd[1] = Advanced reset countdown); it is NOT pushed
+                    # here (a buildings push while the room scene is up
+                    # crashes the client loop, device verified) — the new
+                    # counters land the next time the building opens.
                     args = cmd_args if isinstance(cmd_args, dict) else {}
                     seed = load_seed()
                     role = seed.get("heros", {}) or {}
@@ -5375,50 +5379,86 @@ async def ws_handler(request):
                         ridx = int(args.get("idx") or 0)
                     except (TypeError, ValueError):
                         ridx = 0
-                    cap = {0: 1, 1: 3, 2: 5}.get(ridx, 1)
+                    minq = {0: 1, 1: 3, 2: 5}.get(ridx, 1)
                     owned = {str(h.get("id")) for h in hero_map.values()}
-                    cands = [rid for rid, qq in ROLE_QUALITY.items()
-                             if qq >= cap and str(rid) not in owned]
-                    if not cands:
-                        cands = [rid for rid, qq in ROLE_QUALITY.items()
-                                 if qq >= cap]
-                    if not cands:
-                        cands = [1]
-                    rid = int(random.choice(cands))
-                    try:
-                        keys = [int(k) for k in hero_map
-                                if str(k).isdigit()]
-                        new_key = str(max(keys) + 1)
-                    except Exception:
-                        new_key = str(len(hero_map) + 1)
+                    q_ok = [rid for rid, qq in ROLE_QUALITY.items()
+                            if qq >= minq]
+                    q_hi = [rid for rid, qq in ROLE_QUALITY.items()
+                            if qq >= minq + 1]
+                    cands = ([rid for rid in q_ok if str(rid) not in owned]
+                             or q_ok or [1])
+                    picks = []
+                    if ridx == 2:
+                        # Special: 10 ninjas, the first one from the
+                        # higher tier as the client promises.
+                        picks.append(int(random.choice(q_hi or cands)))
+                        while len(picks) < 10:
+                            picks.append(int(random.choice(cands)))
+                    else:
+                        picks.append(int(random.choice(cands)))
                     skill = [0, 0, 0, 0, 0]
                     for k, h in hero_map.items():
                         if isinstance(h.get("skill"), list) and h["skill"] \
                                 and isinstance(h["skill"][0], list):
                             skill = list(h["skill"][0])[:5]
                             break
-                    hero_map[new_key] = {"id": rid, "costume": 0, "lv": 1,
-                                         "star": 3, "exp": 0,
-                                         "skill": [skill, [0, 0, 0, 0, 0]],
-                                         "sstar": {}, "xuejiList": [],
-                                         "equip": [], "chakra": [0]}
+                    try:
+                        keys = [int(k) for k in hero_map
+                                if str(k).isdigit()]
+                        nkey = (max(keys) + 1) if keys else 1
+                    except Exception:
+                        nkey = len(hero_map) + 1
+                    for rid in picks:
+                        hero_map[str(nkey)] = {
+                            "id": rid, "costume": 0, "lv": 1, "star": 3,
+                            "exp": 0, "skill": [skill, [0, 0, 0, 0, 0]],
+                            "sstar": {}, "xuejiList": [], "equip": [],
+                            "chakra": [0]}
+                        nkey += 1
                     role["heros"] = hero_map
                     seed["heros"] = role
+                    now = int(time.time())
+                    bmap = ((seed.setdefault("buildings", {}) or {})
+                            .setdefault("build", {}) or {})
+                    b1 = bmap.setdefault(
+                        "1", {"lv": 1, "cd": [0, 0, 0, 0], "num": 0})
+                    b1.setdefault("cd", [0, 0, 0, 0])
+                    today = now // 86400
+                    ft = b1.get("ft") or [None, 0, None, 0]
+                    if ft[0] != today:
+                        ft[0], ft[1] = today, 0
+                    if ft[2] != today:
+                        ft[2], ft[3] = today, 0
+                    if ridx == 0:
+                        ft[1] += 1
+                        b1["num"] = max(0, 5 - ft[1])
+                    elif ridx == 1:
+                        ft[3] += 1
+                        midnight = (today + 1) * 86400
+                        b1["cd"][1] = max(1, midnight - now)
+                    b1["ft"] = ft
+                    seed["buildings"] = {"build": bmap}
                     save_seed(seed)
                     await ws.send_str(json.dumps({
                         "type": 28,
-                        "source": {"operResult": {"type": 1, "res": 1,
-                                                  "param": rid, "cmd": cmd}},
+                        "source": {"operResult": {
+                            "type": 1, "res": 0,
+                            # Basic/Advanced feed the select scene with one
+                            # role id; Special carries the 10-ninja list so
+                            # the scene chains its gain popups (paramList).
+                            "param": (picks if ridx == 2 else picks[0]),
+                            "cmd": cmd}},
                     }))
                     await asyncio.sleep(0.3)
                     await ws.send_str(json.dumps({
                         "type": 28, "source": {"heros": seed["heros"]},
                     }))
-                    # No buildings push here either: NinJaCraneScene/NinJaRoom
-                    # onChange -> PromptView.setPageView(null) crashes the JS
-                    # loop and eats later messages (device verified).
+                    # No buildings push here: while the room scene is up a
+                    # buildings push hits NinJaRoom onChange ->
+                    # PromptView.setPageView(null) and crashes the JS loop
+                    # (device verified). The quota lands on next open.
                     log("ws_send", type=28, reason="raffle-grant", cmd=cmd,
-                        idx=ridx, rid=rid, key=new_key)
+                        idx=ridx, rid=picks[0], count=len(picks))
                     continue
                 if cmd == "setPlayerLevel":
                     # Tutorial battles report the new village level
