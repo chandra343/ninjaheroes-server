@@ -133,7 +133,9 @@ async function send(f,mode,value){
  msg(j.ok?("OK: "+JSON.stringify(j.new)):("GAGAL: "+(j.msg||"?")));
  load()}
 function sel(id,items,val){
- const s=document.getElementById(id);s.innerHTML="";
+ let s=document.getElementById(id);
+ if(!s){s=document.createElement("select");s.id=id}
+ s.innerHTML="";
  items.forEach(i=>{const o=document.createElement("option");
   o.value=i.value;o.textContent=i.label;s.appendChild(o)});
  if(val!=null)s.value=val;return s}
@@ -1137,9 +1139,10 @@ async def http_handler(request):
             value = 0
         fields = {"vip": ("vipLv", "vipSr"), "gold": ("gold",),
                   "silver": ("silver",), "stamina": ("energy",)}
-        if acc not in STATE["accounts"] or field not in fields:
+        if (acc not in STATE["accounts"] or field not in fields
+                or mode not in ("add", "sub", "set")):
             return web.json_response(
-                {"ok": False, "msg": "akun/field tidak dikenal"}, status=400)
+                {"ok": False, "msg": "akun/field/mode tidak dikenal"}, status=400)
         spath = account_seed_path(acc)
         data = {}
         if os.path.isfile(spath):
@@ -1194,7 +1197,11 @@ async def http_handler(request):
         if acc not in STATE["accounts"]:
             return web.json_response({"ok": False, "msg": "akun tidak dikenal"},
                                      status=400)
-        seed = load_seed() or {}
+        try:
+            with open(account_seed_path(acc), encoding="utf-8") as fh:
+                seed = json.load(fh)
+        except Exception:
+            seed = {}
         role = seed.get("heros") or {}
         heroes = []
         for key in (role.get("heroList") or []):
@@ -1242,7 +1249,10 @@ async def http_handler(request):
             else:
                 h[field] = max(1, value)
             if field == "lv":
+                h["lv"] = min(120, int(h["lv"]))
                 h["exp"] = max(int(h.get("exp") or 20), 20)
+            else:
+                h["star"] = min(5, int(h["star"]))
             hes_map[k] = h
             heros_map[k] = h
             changed += 1
@@ -1260,8 +1270,8 @@ async def http_handler(request):
             role_id = int(params.get("role") or 0)
         except (TypeError, ValueError):
             role_id = 0
-        lv = max(1, int(params.get("lv") or 1))
-        star = max(1, min(6, int(params.get("star") or 1)))
+        lv = max(1, min(120, int(params.get("lv") or 1)))
+        star = max(1, min(5, int(params.get("star") or 1)))
         cfg = ROLES.get(str(role_id))
         if acc not in STATE["accounts"] or not cfg:
             return web.json_response({"ok": False, "msg": "akun/ninja tidak dikenal"},
